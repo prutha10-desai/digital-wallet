@@ -14,7 +14,7 @@ A wallet service where users add money from a bank, pay each other, and see thei
 docker compose up --build
 ```
 
-Open **http://localhost:3000** for the demo UI. The API runs on the same port, and migrations run automatically on startup. The database is published on host port **5433**, so it won't clash with a PostgreSQL you may already have on 5432.
+Open **http://localhost:3000** for the demo UI. The API runs on the same port, and migrations run automatically on startup. The database is published on host port **5434**, so it won't clash with a PostgreSQL you may already have on 5432.
 
 ### Windows, one click (local PostgreSQL)
 
@@ -39,11 +39,11 @@ npm start
 The tests use a real PostgreSQL database (`wallet_test`), because the guarantees being tested (locks, constraints, transactions) live in the database. Mocking it would test nothing useful.
 
 ```bash
-# with docker compose running (its database is published on port 5433):
-TEST_DATABASE_URL=postgres://wallet:wallet@localhost:5433/wallet_test npm test
+# with docker compose running (its database is published on port 5434):
+TEST_DATABASE_URL=postgres://wallet:wallet@localhost:5434/wallet_test npm test
 
 # Windows PowerShell:
-$env:TEST_DATABASE_URL="postgres://wallet:wallet@localhost:5433/wallet_test"; npm test
+$env:TEST_DATABASE_URL="postgres://wallet:wallet@localhost:5434/wallet_test"; npm test
 ```
 
 ### See the guarantees under load
@@ -101,6 +101,21 @@ COMMIT  ← deferred trigger checks the entries sum to zero
 A failed attempt (e.g. insufficient funds) is stored against its key as well. A retry gets the same answer. It doesn't quietly succeed later after the balance changes, which would surprise the user.
 
 ---
+
+## Demo UI
+
+Open **http://localhost:3000** after starting the server. It's a single page with no build step (`public/index.html`).
+
+- **Create a wallet** with your name. Your API key is shown once so you can sign in on another device.
+- **Balance and user id.** Share your id with someone so they can pay you.
+- **Add money** simulates a bank deposit.
+- **Send money** to another user's id, with an optional note.
+  - **Recipient name preview:** when you paste an id, the page looks up the name with `GET /users/:id` and shows "You're paying: Ravi" before you send. It also warns if no user has that id or if it's your own id, and blocks the payment in those cases. This prevents sending money to the wrong person.
+  - **Automatic safe retries:** each payment gets a fresh Idempotency-Key. If the network fails, the page retries with the same key, so you are never charged twice.
+  - **Send twice** fires the same payment twice at once, like a phone on a bad network, and shows that it was charged only once.
+- **History** lists every payment and top-up, newest first, with the counterparty, amount and balance after.
+
+To try a payment end to end, open the page in a normal window and a private window, create two users, add money to one and pay the other.
 
 ## API
 
