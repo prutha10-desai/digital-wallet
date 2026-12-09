@@ -104,18 +104,61 @@ A failed attempt (e.g. insufficient funds) is stored against its key as well. A 
 
 ## Demo UI
 
-Open **http://localhost:3000** after starting the server. It's a single page with no build step (`public/index.html`).
+Open **http://localhost:3000** after starting the server. It's a single page with no build step (`public/index.html`), and it talks to the same API described below. The screenshots show two demo users, Asha and Ravi.
 
-- **Create a wallet** with your name. Your API key is shown once so you can sign in on another device.
-- **Balance and user id.** Share your id with someone so they can pay you.
-- **Add money** simulates a bank deposit.
-- **Send money** to another user's id, with an optional note.
-  - **Recipient name preview:** when you paste an id, the page looks up the name with `GET /users/:id` and shows "You're paying: Ravi" before you send. It also warns if no user has that id or if it's your own id, and blocks the payment in those cases. This prevents sending money to the wrong person.
-  - **Automatic safe retries:** each payment gets a fresh Idempotency-Key. If the network fails, the page retries with the same key, so you are never charged twice.
-  - **Send twice** fires the same payment twice at once, like a phone on a bad network, and shows that it was charged only once.
-- **History** lists every payment and top-up, newest first, with the counterparty, amount and balance after.
+### 1. Create a wallet or sign in
 
-To try a payment end to end, open the page in a normal window and a private window, create two users, add money to one and pay the other.
+<img src="docs/screenshots/01-signup.png" alt="Sign-up screen with a name field, Create wallet button and Sign in with an API key" width="380">
+
+Enter a name and click **Create wallet**. This calls `POST /users`, which creates the user and their wallet and returns an API key. The key is shown **once**, right after sign-up, so you can sign in again later or on another device with **Sign in with an API key**. The server stores only a hash of the key, so a lost key can't be recovered.
+
+### 2. The dashboard
+
+![Dashboard showing balance, Wallet ID, Add money and Send money panels, and transaction history](docs/screenshots/02-dashboard.png)
+
+After signing in you see everything on one screen:
+
+- **Available balance**, read from `GET /me`. Amounts are stored as integer paise and only formatted as rupees for display.
+- **Wallet ID**, your user id. Click **Copy** and share it with someone so they can pay you.
+- **Add money** simulates a deposit from a linked bank account (`POST /topups`). Each top-up gets its own Idempotency-Key and a unique bank reference, so it can never be credited twice.
+- **Send money** pays another user by their Wallet ID, with an optional note (`POST /transfers`).
+- **History** lists the latest payments and top-ups, newest first (`GET /me/transactions`).
+
+### 3. Recipient name preview
+
+| Recipient found | Unknown id | Your own id |
+|---|---|---|
+| ![Send panel showing "You're paying: Ravi" in green](docs/screenshots/03-recipient-found.png) | ![Send panel showing "No user found with this id" in red, with the payment blocked](docs/screenshots/04-recipient-not-found.png) | ![Send panel showing "You can't pay yourself" in red](docs/screenshots/05-recipient-self.png) |
+
+When you paste or type a Wallet ID, the page waits about 400 ms after you stop typing, then looks the id up with `GET /users/:id`:
+
+- **Found:** shows "You're paying: Ravi" in green, so you can check you have the right person before any money moves.
+- **Unknown id:** shows "No user found with this id" in red.
+- **Your own id:** shows "You can't pay yourself" in red. This check happens in the browser, with no request.
+
+While either red warning is showing, **Send** and **Send twice** refuse to send and repeat the warning under the buttons (middle screenshot). If you keep typing while a lookup is in progress, the old answer is thrown away, so the line always matches what's in the box. Text that isn't an id simply clears the line. The preview is a convenience only: the server still checks every payment itself.
+
+### 4. Sending a payment
+
+<img src="docs/screenshots/06-payment-sent.png" alt="Send panel showing Paid ₹250.00 after a successful payment" width="472">
+
+Click **Send** and the page confirms with "Paid ₹250.00", then refreshes the balance and history. Behind the scenes each payment gets a fresh **Idempotency-Key**. If the network drops before the response arrives, the page retries up to three times **with the same key**. The server recognises the key and returns the original result instead of paying again, so a retry is always safe.
+
+### 5. Send twice: duplicate protection, live
+
+<img src="docs/screenshots/07-send-twice.png" alt="Send panel showing Sent twice → charged once (₹99.00). 1 of 2 responses was a replay." width="472">
+
+**Send twice** fires two identical requests with the same key at the same moment, like a phone on a flaky network that resends a payment. The message shows the result: the money moved **once**, and one of the two responses was a replay of the first (the server marks it with the `Idempotent-Replayed: true` header).
+
+### 6. History
+
+![History table listing payments and a top-up, each with date, description, counterparty, amount and balance after](docs/screenshots/08-history.png)
+
+Every top-up and payment appears with its date, note, counterparty (another user or **Bank**), amount and the balance right after it. Money in is green with a "+", money out has a "−". The "Send twice" payment of ₹99 appears **only once**, and each "Balance after" follows from the row below it, because every row comes straight from the double-entry ledger.
+
+### Try it yourself
+
+To try a payment end to end, open the page in a normal window and a private window, create two users, add money to one and pay the other using the second user's Wallet ID.
 
 ## API
 
@@ -235,6 +278,7 @@ src/
   services/walletService.js     money movement, history, reconciliation
   routes/                       users, wallet, admin
 public/index.html               demo UI (no build step)
+docs/screenshots/               demo UI screenshots used in this README
 scripts/concurrency-demo.js     load demo against a running server
 test/                           integration tests
 ```
