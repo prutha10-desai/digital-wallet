@@ -1,0 +1,21 @@
+{
+  "name": "digital-wallet",
+  "version": "1.0.0",
+  "description": "A digital wallet API with a double-entry ledger, idempotent payments and safe concurrency on PostgreSQL.",
+  "main": "src/server.js",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node src/migrate.js",
+    "test": "node --test --test-concurrency=1 --test-reporter=spec test/wallet.test.js",
+    "demo:concurrency": "node scripts/concurrency-demo.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  }
+}
